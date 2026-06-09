@@ -24,6 +24,21 @@ Then press `i` (iOS simulator), `a` (Android), or scan the QR code with the
 **Expo Go** app on your phone. The camera needs a real device or simulator with
 camera support; the front camera is used by default.
 
+## Shared backend
+
+The scoreboard is shared across everyone, not stored per-device:
+
+- **`api/scans.js`** — a Vercel serverless function (the API). `GET` lists scans,
+  `POST` adds one, `DELETE` clears the board.
+- **Neon Postgres** — a `scans` table holds every saved verdict. The connection
+  string lives only in the Vercel `DATABASE_URL` env var; it never ships to the app.
+- **`app/storage.js`** — the client. It reads/writes `/api/scans` and keeps an
+  AsyncStorage copy purely as an **offline cache**, so the board still renders
+  with no signal (shown as "⚠ Offline" on the scoreboard).
+
+For local dev against the live backend, the app defaults to the deployed URL. To
+point it elsewhere, set `EXPO_PUBLIC_API_BASE` (e.g. in a `.env` file).
+
 ## How it works
 
 - `app/index.js` — the whole game: camera view, scanning animation, verdict screen.
