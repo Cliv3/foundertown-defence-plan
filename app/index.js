@@ -11,6 +11,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { LinearGradient } from "expo-linear-gradient";
@@ -80,6 +81,7 @@ export default function Index() {
   const [result, setResult] = useState(null);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const pulse = useRef(new Animated.Value(0)).current;
   const sweep = useRef(new Animated.Value(0)).current;
@@ -178,17 +180,23 @@ export default function Index() {
 
   async function saveToScoreboard() {
     const clean = name.trim();
-    if (!clean || !result) return;
-    await addEntry({
-      id: `${Date.now()}-${Math.round(Math.random() * 1e6)}`,
-      name: clean,
-      isTraitor: result.isTraitor,
-      confidence: result.confidence,
-      evidence: result.evidence,
-      ts: Date.now(),
-    });
-    setSaved(true);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (!clean || !result || saving) return;
+    setSaving(true);
+    try {
+      await addEntry({
+        name: clean,
+        isTraitor: result.isTraitor,
+        confidence: result.confidence,
+        evidence: result.evidence,
+      });
+      setSaved(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } catch (e) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      Alert.alert("Couldn't save", "No connection to the scoreboard. Try again in a sec.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function shareCard() {
@@ -204,7 +212,7 @@ export default function Index() {
 
   // ---- Result screen ----
   if (phase === "result" && result) {
-    const canSave = name.trim().length > 0 && !saved;
+    const canSave = name.trim().length > 0 && !saved && !saving;
     return (
       <LinearGradient
         colors={result.isTraitor ? ["#2a0a0f", "#0b0f1a"] : ["#062a1f", "#0b0f1a"]}
@@ -247,7 +255,7 @@ export default function Index() {
                 disabled={!canSave}
               >
                 <Text style={styles.primaryBtnText}>
-                  {saved ? "Saved to scoreboard ✓" : "Save to scoreboard"}
+                  {saved ? "Saved to scoreboard ✓" : saving ? "Saving…" : "Save to scoreboard"}
                 </Text>
               </TouchableOpacity>
 

@@ -13,29 +13,41 @@ import { getEntries, clearEntries } from "./storage";
 
 export default function Scoreboard() {
   const [entries, setEntries] = useState([]);
+  const [offline, setOffline] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      getEntries().then((e) => active && setEntries(e));
-      return () => {
-        active = false;
-      };
-    }, [])
-  );
+  const load = useCallback(() => {
+    let active = true;
+    setLoading(true);
+    getEntries().then(({ entries, offline }) => {
+      if (!active) return;
+      setEntries(entries);
+      setOffline(offline);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useFocusEffect(load);
 
   const traitors = entries.filter((e) => e.isTraitor).length;
   const innocents = entries.length - traitors;
 
   function confirmClear() {
-    Alert.alert("Clear scoreboard?", "This removes every saved verdict.", [
+    Alert.alert("Clear scoreboard?", "This wipes every saved verdict for everyone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Clear",
         style: "destructive",
         onPress: async () => {
-          await clearEntries();
-          setEntries([]);
+          try {
+            await clearEntries();
+            setEntries([]);
+          } catch {
+            Alert.alert("Couldn't clear", "No connection to the scoreboard. Try again.");
+          }
         },
       },
     ]);
@@ -53,6 +65,10 @@ export default function Scoreboard() {
         </TouchableOpacity>
       </View>
 
+      <Text style={styles.syncLine}>
+        {loading ? "Syncing…" : offline ? "⚠ Offline — showing last synced board" : "● Live shared board"}
+      </Text>
+
       <View style={styles.tallies}>
         <View style={styles.tally}>
           <Text style={[styles.tallyNum, { color: "#f87171" }]}>{traitors}</Text>
@@ -69,9 +85,11 @@ export default function Scoreboard() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={entries.length ? styles.list : styles.emptyWrap}
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            No one's been scanned yet.{"\n"}Head back and scan someone.
-          </Text>
+          loading ? null : (
+            <Text style={styles.empty}>
+              No one's been scanned yet.{"\n"}Head back and scan someone.
+            </Text>
+          )
         }
         renderItem={({ item }) => (
           <View style={styles.row}>
@@ -105,6 +123,7 @@ const styles = StyleSheet.create({
   title: { color: "#f8fafc", fontSize: 18, fontWeight: "900", letterSpacing: 3 },
   clear: { color: "#f87171", fontSize: 15, fontWeight: "600" },
   disabled: { color: "#475569" },
+  syncLine: { color: "#94a3b8", fontSize: 12, textAlign: "center", marginTop: 4 },
   tallies: {
     flexDirection: "row",
     justifyContent: "center",
